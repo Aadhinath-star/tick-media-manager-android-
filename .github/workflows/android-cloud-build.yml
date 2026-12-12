@@ -33,6 +33,41 @@ jobs:
         working-directory: TICK_Media_Manager_Android_Full_Port
         run: flutter create --platforms=android .
 
+      - name: Set Android compile SDK to 36
+        working-directory: TICK_Media_Manager_Android_Full_Port
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          candidates = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle"),
+          ]
+          gradle_file = next((p for p in candidates if p.exists()), None)
+          if gradle_file is None:
+              raise SystemExit("Android app Gradle file was not generated")
+
+          text = gradle_file.read_text()
+          if "compileSdk = flutter.compileSdkVersion" in text:
+              text = text.replace(
+                  "compileSdk = flutter.compileSdkVersion",
+                  "compileSdk = 36",
+                  1,
+              )
+          elif "compileSdkVersion flutter.compileSdkVersion" in text:
+              text = text.replace(
+                  "compileSdkVersion flutter.compileSdkVersion",
+                  "compileSdkVersion 36",
+                  1,
+              )
+          else:
+              raise SystemExit("Could not find Flutter's compileSdk setting")
+
+          gradle_file.write_text(text)
+          print(f"Updated {gradle_file} to compileSdk 36")
+          PY
+
       - name: Get Flutter dependencies
         working-directory: TICK_Media_Manager_Android_Full_Port
         run: flutter pub get
