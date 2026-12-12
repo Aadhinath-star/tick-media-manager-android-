@@ -257,7 +257,40 @@ class _TickShellState extends State<TickShell> {
   Widget _fileTile(File file,int bytes) {
     final name=file.uri.pathSegments.isEmpty?file.path:file.uri.pathSegments.last;
     final ext=name.contains('.')?name.split('.').last.toUpperCase():'FILE';
-    return Card(child:ListTile(leading:Container(width:42,height:42,decoration:BoxDecoration(color:green.withOpacity(.12),borderRadius:BorderRadius.circular(12)),child:const Icon(Icons.perm_media,color:green)),title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),subtitle:Text('$ext • ${_size(bytes)}',style:const TextStyle(color:muted,fontSize:11)),onTap:()=>playFile(file),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='play')playFile(file);if(v=='info')showDialog(context:context,builder:(_)=>AlertDialog(title:Text(name),content:Text('Path: ${file.path}\\nSize: ${_size(bytes)}\\nExists: ${file.existsSync()}')));},itemBuilder:(_)=>const [PopupMenuItem(value:'play',child:Text('Open in player')),PopupMenuItem(value:'info',child:Text('File information'))]))));
+    return Card(
+      child: ListTile(
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: green.withOpacity(.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(Icons.perm_media, color: green),
+        ),
+        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('$ext • ${_size(bytes)}', style: const TextStyle(color: muted, fontSize: 11)),
+        onTap: () => playFile(file),
+        trailing: PopupMenuButton<String>(
+          onSelected: (v) {
+            if (v == 'play') playFile(file);
+            if (v == 'info') {
+              showDialog(
+                context: context,
+                builder: (_) => AlertDialog(
+                  title: Text(name),
+                  content: Text('Path: ${file.path}\\nSize: ${_size(bytes)}\\nExists: ${file.existsSync()}'),
+                ),
+              );
+            }
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'play', child: Text('Open in player')),
+            PopupMenuItem(value: 'info', child: Text('File information')),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _playerPage() => ListView(padding:const EdgeInsets.all(18),children:[
