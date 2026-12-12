@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -55,6 +56,51 @@ class _TickShellState extends State<TickShell> {
   final urlController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _loadState();
+  }
+
+  Future<File> _stateFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/tick_media_state.json');
+  }
+
+  Future<void> _loadState() async {
+    try {
+      final file = await _stateFile();
+      if (!await file.exists()) return;
+      final data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final savedDownloads = (data['downloads'] as List? ?? []).whereType<Map>().toList();
+      final savedLibrary = (data['library'] as List? ?? []).whereType<String>().toList();
+      if (!mounted) return;
+      setState(() {
+        downloads
+          ..clear()
+          ..addAll(savedDownloads.map((x) => DownloadItem(x['name'] as String, x['path'] as String, (x['bytes'] as num).toInt())).where((x) => File(x.path).existsSync()));
+        library
+          ..clear()
+          ..addAll(savedLibrary.map((x) => File(x)).where((x) => x.existsSync()));
+        status = 'Library restored';
+      });
+    } catch (_) {
+      if (mounted) setState(() => status = 'Saved library could not be restored');
+    }
+  }
+
+  Future<void> _saveState() async {
+    try {
+      final file = await _stateFile();
+      await file.writeAsString(jsonEncode({
+        'downloads': downloads.map((d) => {'name': d.name, 'path': d.path, 'bytes': d.bytes}).toList(),
+        'library': library.map((f) => f.path).toList(),
+      }));
+    } catch (e) {
+      if (mounted) setState(() => status = 'Could not save library: $e');
+    }
+  }
+
+  @override
   void dispose() {
     urlController.dispose();
     audio.dispose();
@@ -107,6 +153,7 @@ class _TickShellState extends State<TickShell> {
         downloading = false; progress = 1; status = 'Download complete';
         urlController.clear();
       });
+      await _saveState();
     } catch (e) {
       if (mounted) setState(() { downloading = false; status = 'Download failed: $e'; });
     }
@@ -130,6 +177,7 @@ class _TickShellState extends State<TickShell> {
       }
       status = '${result.files.length} file(s) selected';
     });
+    await _saveState();
   }
 
   Future<void> playFile(File file) async {
@@ -274,6 +322,26 @@ class _TickShellState extends State<TickShell> {
         trailing: PopupMenuButton<String>(
           onSelected: (v) {
             if (v == 'play') playFile(file);
+            if (v == 'remove') {
+              setState(() { library.removeWhere((x) => x.path == file.path); downloads.removeWhere((x) => x.path == file.path); });
+              _saveState();
+            }
+            if (v == 'delete') {
+              showDialog(context: context, builder: (dialogContext) => AlertDialog(
+                title: const Text('Delete this file?'),
+                content: Text('This will permanently delete $name from device storage.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                  FilledButton(onPressed: () async {
+                    Navigator.pop(dialogContext);
+                    try { if (await file.exists()) await file.delete();
+                      if (mounted) setState(() { library.removeWhere((x) => x.path == file.path); downloads.removeWhere((x) => x.path == file.path); status = 'File deleted'; });
+                      await _saveState();
+                    } catch (e) { notify('Delete failed: $e'); }
+                  }, child: const Text('Delete')),
+                ],
+              ));
+            }
             if (v == 'info') {
               showDialog(
                 context: context,
@@ -287,6 +355,8 @@ class _TickShellState extends State<TickShell> {
           itemBuilder: (_) => const [
             PopupMenuItem(value: 'play', child: Text('Open in player')),
             PopupMenuItem(value: 'info', child: Text('File information')),
+            PopupMenuItem(value: 'remove', child: Text('Remove from library')),
+            PopupMenuItem(value: 'delete', child: Text('Delete file from device')),
           ],
         ),
       ),
